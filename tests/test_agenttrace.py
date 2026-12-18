@@ -2,8 +2,9 @@ import json
 
 import pytest
 
-from agenttrace import LiveContext, Recorder, Replay, ReplayMismatch
+from agenttrace import LiveContext, Recorder, Replay, ReplayMismatch, TraceError
 from agenttrace.example import ALLOW, providers, support_agent
+from agenttrace.replay import RecordedError
 
 SECRET = "SECRET-TEST-MARKER-123"
 
@@ -56,3 +57,85 @@ def test_unsupported_output_marks_non_replayable(tmp_path):
     rec.save(path)
     with pytest.raises(ReplayMismatch):
         Replay(path, ALLOW)
+
+
+class Boom:
+    """A real-provider stub that must never be called during replay."""
+    calls = 0
+
+    def __call__(self, **kwargs):
+        Boom.calls += 1
+        raise AssertionError("live provider called during replay")
+
+
+def test_replay_reproduces_twice_with_zero_live_calls(tmp_path, monkeypatch):
+    path, original = record(tmp_path, "Z999", "wrong_status")
+    Boom.calls = 0
+    import agenttrace.example as ex
+    monkeypatch.setattr(ex, "fake_lookup", Boom())
+    monkeypatch.setattr(ex, "fake_model", Boom())
+    for _ in range(2):
+        rep = Replay(path, ALLOW)
+        assert support_agent(rep, "Z999", "Where is my order?", variant="wrong_status") == original
+        rep.finish()
+    assert Boom.calls == 0
+
+
+def test_replay_rejects_changed_input(tmp_path):
+    path, _ = record(tmp_path, "A100")
+    with pytest.raises(ReplayMismatch, match="input_id"):
+        support_agent(Replay(path, ALLOW), "A200", "Where is my order?")
+
+
+def test_replay_rejects_changed_order(tmp_path):
+    path, _ = record(tmp_path, "A100")
+    rep = Replay(path, ALLOW)
+    with pytest.raises(ReplayMismatch, match="step"):
+        rep.call("model", "draft_reply", {"question": "q", "order_state": "shipped"})
+
+
+def test_replay_rejects_leftover_and_exhausted(tmp_path):
+    path, _ = record(tmp_path, "A100")
+    with pytest.raises(ReplayMismatch, match="not used"):
+        Replay(path, ALLOW).finish()
+    short, _ = record(tmp_path, "Z999", name="short.json")  # one event only
+    rep = Replay(short, ALLOW)
+    rep.call("tool", "lookup_order", {"order_id": "Z999"})
+    with pytest.raises(ReplayMismatch, match="exhausted"):
+        rep.call("tool", "lookup_order", {"order_id": "Z999"})
+
+
+def test_repeated_steps_use_occurrence(tmp_path):
+    rec = Recorder(LiveContext(providers()), ALLOW, "t")
+    rec.call("tool", "lookup_order", {"order_id": "A100"})
+    rec.call("tool", "lookup_order", {"order_id": "A100"})
+    path = tmp_path / "r.json"
+    rec.save(path)
+    rep = Replay(path, ALLOW)
+    assert rep.call("tool", "lookup_order", {"order_id": "A100"}) == {"state": "shipped"}
+    assert rep.call("tool", "lookup_order", {"order_id": "A100"}) == {"state": "shipped"}
+    rep.finish()
+
+
+def test_recorded_error_is_replayed_as_error(tmp_path):
+    provs = providers()
+    provs["lookup_order"] = lambda order_id, auth_token=None: 1 / 0
+    rec = Recorder(LiveContext(provs), ALLOW, "t")
+    with pytest.raises(ZeroDivisionError):
+        rec.call("tool", "lookup_order", {"order_id": "A100"})
+    path = tmp_path / "e.json"
+    rec.save(path)
+    with pytest.raises(RecordedError) as info:
+        Replay(path, ALLOW).call("tool", "lookup_order", {"order_id": "A100"})
+    assert info.value.code == "ZeroDivisionError"
+
+
+def test_malformed_and_unknown_schema(tmp_path):
+    bad = tmp_path / "bad.json"
+    bad.write_text("{not json")
+    with pytest.raises(TraceError):
+        Replay(bad, ALLOW)
+    old = tmp_path / "old.json"
+    old.write_text(json.dumps({"schema_version": 99, "events": []}))
+    with pytest.raises(TraceError):
+        Replay(old, ALLOW)
