@@ -1,9 +1,11 @@
 import json
+from functools import partial
 
 import pytest
 
 from agenttrace import LiveContext, Recorder, Replay, ReplayMismatch, TraceError
-from agenttrace.example import ALLOW, providers, support_agent
+from agenttrace.evaluate import evaluate
+from agenttrace.example import ALLOW, CASES, fake_model_reworded, providers, support_agent
 from agenttrace.replay import RecordedError
 
 SECRET = "SECRET-TEST-MARKER-123"
@@ -139,3 +141,28 @@ def test_malformed_and_unknown_schema(tmp_path):
     old.write_text(json.dumps({"schema_version": 99, "events": []}))
     with pytest.raises(TraceError):
         Replay(old, ALLOW)
+
+
+def run_eval(variant, model=None):
+    agent = partial(support_agent, variant=variant)
+    return evaluate(agent, lambda: LiveContext(providers(model) if model else providers()), CASES, variant)
+
+
+def test_baseline_passes():
+    assert run_eval("baseline") == []
+
+
+def test_detects_missing_status():
+    failures = run_eval("omit_status")
+    assert {f["check"] for f in failures} == {"schema"}
+    assert {f["case"] for f in failures} == {"known_order", "second_order"}
+
+
+def test_detects_wrong_status():
+    failures = run_eval("wrong_status")
+    assert failures == [{"case": "unknown_order", "check": "behavior",
+                         "detail": "expected status 'not_found', got 'found'"}]
+
+
+def test_harmless_wording_change_passes():
+    assert run_eval("baseline", fake_model_reworded) == []

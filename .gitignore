@@ -3,9 +3,12 @@ __pycache__/
 *.py[cod]
 *.egg-info/
 .pytest_cache/
+.coverage
+htmlcov/
 dist/
 build/
 failure.json
+fixtures/*.json
 
 /known_order.json
 /replay_check.json
