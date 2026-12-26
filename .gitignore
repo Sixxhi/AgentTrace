@@ -12,3 +12,4 @@ fixtures/*.json
 
 /known_order.json
 /replay_check.json
+/graph_trace.json
