@@ -30,6 +30,17 @@ def main(argv=None):
         help="Path to the recorded JSON trace"
     )
 
+    graph = commands.add_parser(
+        "graph",
+        help="Demonstrate LangGraph recording and replay"
+    )
+
+    graph.add_argument(
+        "--output",
+        default="graph_trace.json",
+        help="Output trace filename"
+    )
+
     args = parser.parse_args(argv)
 
     if args.command == "explain":
@@ -40,6 +51,11 @@ def main(argv=None):
 
         trace = load_trace(args.filename)
         export_console(trace)
+
+    elif args.command == "graph":
+        from .graph_demo import run_graph_demo
+
+        run_graph_demo(args.output)
 
     return 0
 
