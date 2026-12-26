@@ -1,23 +1,4 @@
 name: AgentTrace CI
-on: [push, pull_request]
-permissions:
-  contents: read
-jobs:
-  test:
-    runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        python-version: ["3.10", "3.11", "3.12"]
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: ${{ matrix.python-version }}
-      - run: python -m pip install -e ".[test]"
-      - run: python -m pytest -q
-      - run: agenttrace-demo evaluate
-
-name: AgentTrace CI
 
 on:
   push:
@@ -54,6 +35,9 @@ jobs:
 
       - name: Run tests
         run: python -m pytest -v
+
+      - name: Verify regression evaluation
+        run: agenttrace-demo evaluate
 
       - name: Verify LangGraph demo
         run: agenttrace graph --output graph_trace.json
