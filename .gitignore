@@ -13,3 +13,20 @@ fixtures/*.json
 /known_order.json
 /replay_check.json
 /graph_trace.json
+
+# Environment variables and credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+credentials.json
+secrets.json
+
+# Local development files
+.DS_Store
+.idea/
+.vscode/
+
+# Security scan reports
+pip-audit-report.json
