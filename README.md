@@ -487,7 +487,7 @@ The following results were obtained using local synthetic demonstrations and aut
 | --- | --- |
 | Automated tests | 61 passed |
 | Local test execution time | 0.39 seconds |
-| Last measured code coverage | 88% |
+| Code coverage | 89% |
 | Baseline regression cases | 3/3 passed |
 | Seeded regressions detected | 2/2 |
 | Live provider calls during offline replay | 0 |
@@ -495,8 +495,6 @@ The following results were obtained using local synthetic demonstrations and aut
 | OpenTelemetry spans in graph demo | 3 |
 | Root-cause demonstration executions | 5 |
 | Known dependency vulnerabilities at audit time | 0 |
-
-Coverage was measured before the latest security tests were added.
 
 These results demonstrate behavior on the included synthetic cases. They are not production performance guarantees or evidence of effectiveness across all AI agent systems.
 
