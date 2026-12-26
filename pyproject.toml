@@ -16,6 +16,7 @@ otel = ["opentelemetry-api>=1.20", "opentelemetry-sdk>=1.20"]
 
 [project.scripts]
 agenttrace-demo = "agenttrace.cli:main"
+agenttrace = "agenttrace.advanced_cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
