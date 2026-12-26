@@ -5,6 +5,19 @@ from pathlib import Path
 
 SCHEMA_VERSION = 1
 SAFE_TYPES = (str, int, float, bool, type(None))
+SENSITIVE_KEYS = {
+    "password",
+    "secret",
+    "api_key",
+    "apikey",
+    "auth_token",
+    "access_token",
+    "refresh_token",
+    "authorization",
+    "private_key",
+    "token",
+    "client_secret",
+}
 
 
 class TraceError(ValueError):
@@ -32,6 +45,23 @@ def input_id(inputs):
     """Stable fingerprint of the allowlisted inputs (not the raw inputs)."""
     blob = json.dumps(inputs, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(blob.encode("utf-8")).hexdigest()[:16]
+
+def check_sensitive(value):
+    """Reject common credential fields in nested data."""
+    if isinstance(value, dict):
+        for key, item in value.items():
+            normalized = key.lower().replace("-", "_")
+
+            if normalized in SENSITIVE_KEYS:
+                raise TraceError(
+                    "Sensitive field detected in trace data"
+                )
+
+            check_sensitive(item)
+
+    elif isinstance(value, list):
+        for item in value:
+            check_sensitive(item)
 
 
 def save_trace(trace, filename):

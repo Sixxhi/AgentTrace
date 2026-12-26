@@ -2,7 +2,14 @@
 import time
 import uuid
 
-from .trace import SCHEMA_VERSION, TraceError, check_safe, input_id, save_trace
+from .trace import (
+    SCHEMA_VERSION,
+    TraceError,
+    check_safe,
+    check_sensitive,
+    input_id,
+    save_trace,
+)
 
 
 class LiveContext:
@@ -31,6 +38,7 @@ class Recorder:
             raise TraceError(f"No allowlist for step {name!r}")
         kept = {k: inputs[k] for k in self.allow[name] if k in inputs}
         check_safe(kept, f"{name}.inputs")
+        check_sensitive(kept)
         occurrence = self.counts.get(name, 0)
         self.counts[name] = occurrence + 1
         event = {"step": name, "occurrence": occurrence, "type": kind,
@@ -46,6 +54,7 @@ class Recorder:
             raise
         try:
             check_safe(output, f"{name}.output")
+            check_sensitive(output)
             event["output"] = output
         except TraceError:
             event["output_unavailable"] = True
